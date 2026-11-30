@@ -1,0 +1,127 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+#
+# LeaveBy and JimBro: a Next.js, React and TypeScript web app. Local-first: workout data lives in the
+# browser's IndexedDB; there is no server-side code, login or database.
+# Reviews are limited to breaking bugs and serious, realistically exploitable security problems.
+
+language: en-US
+
+reviews:
+  profile: chill
+  poem: false
+  auto_review:
+    enabled: true
+
+  # Not reviewed: lockfiles, build output, generated and vendored code, images and other assets.
+  path_filters:
+    - "!package-lock.json"
+    - "!.next/**"
+    - "!out/**"
+    - "!node_modules/**"
+    - "!public/**"
+    - "!**/.DS_Store"
+    - "!docs/**/*.json"
+    - "!docs/**/*.csv"
+    - "!**/*.png"
+    - "!**/*.jpg"
+    - "!**/*.jpeg"
+    - "!**/*.gif"
+    - "!**/*.webp"
+    - "!**/*.avif"
+    - "!**/*.ico"
+    - "!**/*.icns"
+    - "!**/*.tiff"
+    - "!**/*.bmp"
+    - "!**/*.svg"
+    - "!**/*.mp3"
+    - "!**/*.wav"
+    - "!**/*.m4a"
+    - "!**/*.ogg"
+    - "!**/*.mp4"
+    - "!**/*.webm"
+    - "!**/*.mov"
+    - "!**/*.pdf"
+    - "!**/*.docx"
+    - "!**/*.pptx"
+    - "!**/*.woff"
+    - "!**/*.woff2"
+    - "!**/*.ttf"
+    - "!**/*.otf"
+
+  path_instructions:
+    - path: "**/*"
+      instructions: |-
+        Comment ONLY on:
+        (1) Bugs that break or will break the system: build failures, crashes, panics, data corruption,
+        deadlocks, wrong results, swallowed errors that hide failures.
+        (2) Serious, realistically exploitable security vulnerabilities that could harm users or the owner:
+        SQL/command/code injection, XSS, broken authentication or access control, exposed or hardcoded secrets,
+        path traversal, SSRF, unsafe deserialization, remote code execution, or anything that lets an attacker
+        steal, change or delete data or take over the system.
+        Stay SILENT on: style, naming, formatting, docs, refactors, performance nitpicks, 'consider'
+        suggestions, generic best practices, theoretical issues with no realistic attack path, and features that
+        collect, record or store data (audio, voice, camera, images, files, memories, logs) when that is what
+        the feature is for. If a finding would not break the system and could not realistically be exploited to
+        hurt someone, do not post it.
+
+    - path: "{lib/plan-input.ts,components/plan-form.tsx,components/plan-field.tsx,components/plan-result.tsx,app/leaveby/**}"
+      instructions: |-
+        LeaveBy: the visitor types a commitment time and durations, and the app works backwards to a "leave by"
+        time. Flag:
+        - Wrong time arithmetic: crossing midnight, time zones, daylight saving, negative or zero durations.
+        - Invalid input accepted and turned into NaN or an Invalid Date that is then shown as a result.
+        - A crash on empty, pasted or very large input.
+
+    - path: "lib/jimbro/storage.ts"
+      instructions: |-
+        IndexedDB storage for workouts. The data never leaves the device, which is the design. Flag:
+        - Data loss or corruption: a failed transaction reported as saved, writes that are not awaited, a schema
+          upgrade that drops existing records, two tabs overwriting each other.
+        - Records read back and used without validation, so one corrupted record breaks the whole app.
+        - Errors swallowed so the visitor believes work was saved when it was not.
+
+    - path: "{lib/jimbro/**,components/jimbro/**}"
+      instructions: |-
+        JimBro: routines, the active workout, set logging, history, body weight and any backup import or export.
+        Flag:
+        - A backup or other file chosen by the visitor that is parsed and written to storage without validating
+          its shape (wrong types, huge sizes, prototype pollution).
+        - Stored or imported text rendered as HTML.
+        - Wrong totals, set counts or countdown times; timers that are never cleared.
+        - An action that deletes history or a routine with no way to stop it.
+
+    - path: "app/**"
+      instructions: |-
+        Next.js routes and layout. The app has no server-side code today. Flag:
+        - A new route handler, server action or middleware that accepts input without validation or sends
+          workout data off the device.
+        - Secrets placed in NEXT_PUBLIC_ variables or in client components.
+        - dangerouslySetInnerHTML given anything that is not a fixed string.
+
+    - path: "next.config.ts"
+      instructions: |-
+        Build and runtime configuration. Flag remote image or rewrite rules that accept any host, removed
+        security headers, and settings that would break the production build.
+
+    - path: "tests/**"
+      instructions: |-
+        Test code. Flag only tests that are broken (cannot compile or run, or assert the wrong thing) and tests
+        that pass falsely (assertions that can never fail, tests that are skipped, tests that do not exercise
+        the code they name).
+        Ignore unwrap(), expect() and panics in tests: a panic is how a test fails.
+        tests/serve-storage.mjs is a local test server: also flag it if it starts listening on anything other
+        than 127.0.0.1 or serving files outside lib/jimbro.
+
+    - path: "{interviews,research}/**"
+      instructions: |-
+        Research notes from interviews with real people. Stay silent on the writing. Flag only a participant's
+        surname, contact details or other identifying personal data being added.
+
+    - path: "**/*.{ts,tsx,js,mjs}"
+      instructions: |-
+        JavaScript and TypeScript. Flag:
+        - Promises whose rejection is never handled where that crashes the page or silently drops work.
+        - XSS: innerHTML, insertAdjacentHTML, document.write or dangerouslySetInnerHTML given anything that is
+          not a fixed string.
+        - Injection of untrusted text into URLs, CSS selectors, shell commands or file paths.
+        - eval, new Function, or setTimeout/setInterval called with a string.
